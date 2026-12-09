@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>숫자를 만들어라!!</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+KR:wght@500;700;900&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: radial-gradient(circle at top, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    .num-font {
+      font-family: 'Fredoka', 'Noto Sans KR', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 태블릿 가로 화면 최적화 */
+    @media (orientation: landscape) and (max-height: 900px) {
+      .game-shell-tablet {
+        justify-content: space-between !important;
+        padding-top: 0.45rem !important;
+        padding-bottom: 0.45rem !important;
+        gap: 0.55rem !important;
+      }
+
+      .chip-area-tablet {
+        padding: 0.75rem 1.05rem 2.45rem 1.05rem !important;
+      }
+
+      .chip-slot-tablet-adv {
+        height: clamp(6.1rem, 18vh, 8.6rem);
+      }
+
+      .chip-slot-tablet-beg {
+        height: clamp(7.2rem, 22vh, 10.5rem);
+      }
+
+      .dice-plate-tablet {
+        height: clamp(7.35rem, 21.5vh, 10.25rem);
+      }
+    }
+
+    /* 3초 카운트다운 시각 바 */
+    @keyframes shrinkBar {
+      from {
+        transform: scaleX(1);
+      }
+      to {
+        transform: scaleX(0);
+      }
+    }
+
+    .countdown-bar {
+      transform-origin: left center;
+      animation: shrinkBar 3s linear forwards;
+    }
+
+    /* 칩 등장 및 퇴장 애니메이션 */
+    @keyframes chipPopIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.45) translateY(14px);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.06) translateY(-2px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    @keyframes chipFadeOut {
+      0% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(0.65) translateY(-10px);
+      }
+    }
+
+    .anim-chip-in {
+      animation: chipPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .anim-chip-out {
+      animation: chipFadeOut 0.24s ease-in forwards;
+    }
+
+    /* 3D 카드 뒤집기 스타일 */
+    .chip-perspective {
+      perspective: 900px;
+    }
+
+    .chip-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.52s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    .chip-slot.is-flipped .chip-inner {
+      transform: rotateY(180deg);
+    }
+
+    .chip-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1rem;
+    }
+
+    .chip-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 초급 일반 6면체 주사위 스타일 */
+    @keyframes diceRollBeg {
+      0% {
+        transform: translateY(0) rotate(0deg) scale(1);
+      }
+      25% {
+        transform: translateY(-12px) rotate(-14deg) scale(1.06);
+      }
+      50% {
+        transform: translateY(-5px) rotate(12deg) scale(1.03);
+      }
+      75% {
+        transform: translateY(-10px) rotate(-8deg) scale(1.05);
+      }
+      100% {
+        transform: translateY(0) rotate(0deg) scale(1);
+      }
+    }
+
+    .dice-rolling-beg {
+      animation: diceRollBeg 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 상급 파라오 코드 3D 다면체 주사위 스타일 */
+    .dice-3d-stage {
+      perspective: 720px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dice-3d-body {
+      position: relative;
+      width: 4.5rem;
+      height: 4.5rem;
+      border-radius: 1rem;
+      transform-style: preserve-3d;
+      transform: rotateX(9deg) rotateY(-10deg) rotateZ(-2deg);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+    }
+
+    @media (min-width: 640px) {
+      .dice-3d-body {
+        width: 5.25rem;
+        height: 5.25rem;
+        border-radius: 1.15rem;
+      }
+    }
+
+    .dice-3d-body::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(255, 255, 255, 0.14) 45%,
+        rgba(15, 23, 42, 0.12) 100%
+      );
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .dice-3d-body::after {
+      content: '';
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      bottom: -8px;
+      height: 12px;
+      border-radius: 999px;
+      background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.36) 0%, rgba(15, 23, 42, 0) 75%);
+      filter: blur(3px);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .dice-d8-3d {
+      background: linear-gradient(155deg, #ffffff 0%, #eff6ff 58%, #bfdbfe 100%);
+      border: 2px solid #60a5fa;
+      box-shadow:
+        0 6px 0 #3b82f6,
+        0 10px 0 #1d4ed8,
+        0 16px 22px -6px rgba(29, 78, 216, 0.34),
+        inset 0 2px 3px rgba(255, 255, 255, 0.95);
+    }
+
+    .dice-d10-3d {
+      background: linear-gradient(155deg, #ffffff 0%, #f5f3ff 58%, #ddd6fe 100%);
+      border: 2px solid #a78bfa;
+      box-shadow:
+        0 6px 0 #8b5cf6,
+        0 10px 0 #6d28d9,
+        0 16px 22px -6px rgba(109, 40, 217, 0.34),
+        inset 0 2px 3px rgba(255, 255, 255, 0.95);
+    }
+
+    .dice-d12-3d {
+      background: linear-gradient(155deg, #ffffff 0%, #ecfdf5 58%, #a7f3d0 100%);
+      border: 2px solid #34d399;
+      box-shadow:
+        0 6px 0 #10b981,
+        0 10px 0 #047857,
+        0 16px 22px -6px rgba(4, 120, 87, 0.34),
+        inset 0 2px 3px rgba(255, 255, 255, 0.95);
+    }
+
+    @keyframes diceRoll3D {
+      0% {
+        transform: translateY(0) rotateX(8deg) rotateY(-10deg) rotateZ(0deg) scale(1);
+      }
+      25% {
+        transform: translateY(-13px) rotateX(115deg) rotateY(95deg) rotateZ(-14deg) scale(1.07);
+      }
+      50% {
+        transform: translateY(-6px) rotateX(225deg) rotateY(195deg) rotateZ(12deg) scale(1.04);
+      }
+      75% {
+        transform: translateY(-11px) rotateX(310deg) rotateY(290deg) rotateZ(-9deg) scale(1.06);
+      }
+      100% {
+        transform: translateY(0) rotateX(369deg) rotateY(350deg) rotateZ(0deg) scale(1);
+      }
+    }
+
+    .dice-rolling-adv {
+      animation: diceRoll3D 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 리셋 버튼 회전 피드백 */
+    @keyframes spinOnce {
+      from {
+        transform: rotate(0deg);
+      }
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .spin-once {
+      animation: spinOnce 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 주사위 접시(트레이) 입체감 */
+    .dice-tray {
+      background: radial-gradient(
+        circle at 50% 35%,
+        rgba(255, 255, 255, 0.78) 0%,
+        rgba(241, 245, 249, 0.92) 70%,
+        rgba(203, 213, 225, 0.96) 100%
+      );
+      box-shadow:
+        inset 0 4px 12px rgba(15, 23, 42, 0.12),
+        inset 0 -3px 8px rgba(255, 255, 255, 0.85),
+        0 10px 24px -10px rgba(15, 23, 42, 0.22);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-5 md:p-6 select-none">
+  <!-- 표지 화면 -->
+  <section
+    id="cover-screen"
+    aria-label="게임 표지 화면"
+    class="w-full max-w-4xl bg-white/90 backdrop-blur-md border border-slate-200/90 rounded-3xl shadow-xl p-6 sm:p-10 md:p-12 flex flex-col items-center justify-center gap-7 sm:gap-9 text-center"
+  >
+    <div class="flex flex-col items-center gap-2.5">
+      <h1 class="num-font text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-slate-900">
+        숫자를 만들어라!!
+      </h1>
+    </div>
+
+    <div class="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+      <button
+        id="select-beginner-btn"
+        type="button"
+        class="group rounded-2xl bg-gradient-to-b from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:translate-y-0.5 text-white border-2 border-emerald-300/60 shadow-lg hover:shadow-xl px-6 py-6 sm:py-8 flex flex-col items-center justify-center gap-2 transition cursor-pointer"
+      >
+        <span class="text-2xl sm:text-3xl font-black tracking-tight">초급</span>
+        <span class="text-xs sm:text-sm font-semibold text-emerald-50/95">
+          덧셈, 뺄셈
+        </span>
+      </button>
+
+      <button
+        id="select-advanced-btn"
+        type="button"
+        class="group rounded-2xl bg-gradient-to-b from-indigo-600 to-violet-700 hover:from-indigo-500 hover:to-violet-600 active:translate-y-0.5 text-white border-2 border-indigo-300/60 shadow-lg hover:shadow-xl px-6 py-6 sm:py-8 flex flex-col items-center justify-center gap-2 transition cursor-pointer"
+      >
+        <span class="text-2xl sm:text-3xl font-black tracking-tight">상급</span>
+        <span class="text-xs sm:text-sm font-semibold text-indigo-50/95">
+          덧셈, 뺄셈, 곱셈, 나눗셈
+        </span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 게임 화면 (초급 / 상급 공용 셸) -->
+  <main
+    id="game-screen"
+    class="game-shell-tablet hidden w-full max-w-6xl flex-col gap-4 sm:gap-5 md:gap-6"
+  >
+    <!-- 상단 모드 표시 및 표지 복귀 버튼 -->
+    <header class="flex items-center justify-between px-1">
+      <span
+        id="mode-badge"
+        class="text-xs sm:text-sm font-black px-3.5 py-1 rounded-full bg-slate-800 text-white shadow-xs"
+      >
+        초급
+      </span>
+
+      <button
+        id="back-to-cover-btn"
+        type="button"
+        class="text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 shadow-xs transition cursor-pointer"
+      >
+        표지로
+      </button>
+    </header>
+
+    <!-- 상단 숫자 칩 영역 -->
+    <section
+      aria-label="숫자 칩 영역"
+      class="chip-area-tablet relative bg-white/85 backdrop-blur-sm border border-slate-200/90 rounded-3xl p-4 sm:p-5 md:p-6 pb-12 sm:pb-13 shadow-lg"
+    >
+      <div
+        id="chips-row"
+        class="relative z-10 grid w-full mx-auto"
+      >
+        <!-- 자바스크립트로 칩 슬롯이 생성됩니다 -->
+      </div>
+
+      <!-- 상단 칩 영역 우측 하단 리셋 버튼 -->
+      <button
+        id="reset-chips-btn"
+        type="button"
+        aria-label="모든 칩 새로고침"
+        title="모든 칩 새로고침"
+        class="group absolute right-3 bottom-3 sm:right-4 sm:bottom-3.5 z-20 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-indigo-50 active:bg-indigo-100 text-slate-600 hover:text-indigo-600 border border-slate-200 hover:border-indigo-300 shadow-sm hover:shadow transition flex items-center justify-center cursor-pointer"
+      >
+        <svg
+          id="reset-icon-svg"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="w-4 h-4 sm:w-4.5 sm:h-4.5 transition-transform duration-300 group-hover:-rotate-45"
+          aria-hidden="true"
+        >
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 21h5v-5" />
+        </svg>
+      </button>
+    </section>
+
+    <!-- 하단 주사위 영역 -->
+    <section
+      aria-label="주사위 영역"
+      class="flex flex-col items-center gap-2 sm:gap-2.5"
+    >
+      <div
+        id="dice-plate"
+        role="button"
+        tabindex="0"
+        aria-label="주사위 3개 굴리기"
+        title="클릭하거나 스페이스바를 눌러 주사위를 굴리세요"
+        class="dice-tray dice-plate-tablet relative w-full h-32 sm:h-36 md:h-40 rounded-3xl border-2 border-slate-200/90 grid grid-cols-3 divide-x divide-slate-200/80 cursor-pointer transition hover:border-indigo-300 focus:outline-none focus:ring-4 focus:ring-indigo-300/60 overflow-hidden"
+      >
+        <!-- 자바스크립트로 3등분 칸과 주사위 3개가 렌더링됩니다 -->
+      </div>
+
+      <p id="status-hint" class="text-xs sm:text-sm font-medium text-slate-600 text-center">
+        주사위 3개 모두를 사용, 덧셈과 뺄셈으로 숫자를 만드세요.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const FLIP_DELAY_MS = 3000;
+    const EXIT_ANIM_MS = 240;
+
+    /**
+     * 초급 모드 설정 및 계산 엔진
+     * - 6면체 주사위(1~6) 3개 (216가지 조합)
+     * - 칩 5개 구성(0~99 범위), 덧셈·뺄셈만 활용
+     */
+    const BEGINNER_ENGINE = (() => {
+      const DICE_FACES = [1, 2, 3, 4, 5, 6];
+      const CHIP_COUNT = 5;
+
+      function computeAchievableForRoll(d1, d2, d3) {
+        const set = new Set();
+        const addValid = (v) => {
+          if (Number.isInteger(v) && v >= 0 && v <= 99) {
+            set.add(v);
+          }
+        };
+
+        const perms = [
+          [d1, d2, d3],
+          [d1, d3, d2],
+          [d2, d1, d3],
+          [d2, d3, d1],
+          [d3, d1, d2],
+          [d3, d2, d1]
+        ];
+
+        for (const [a, b, c] of perms) {
+          const step1Vals = [a + b, a - b];
+          for (const x of step1Vals) {
+            addValid(x + c);
+            addValid(x - c);
+            addValid(c - x);
+          }
+          const stepRightVals = [b + c, b - c];
+          for (const r of stepRightVals) {
+            addValid(a + r);
+            addValid(a - r);
+            addValid(r - a);
+          }
+        }
+        return set;
+      }
+
+      const rollProfiles = [];
+      const countMap = {};
+
+      for (const d1 of DICE_FACES) {
+        for (const d2 of DICE_FACES) {
+          for (const d3 of DICE_FACES) {
+            const achievable = computeAchievableForRoll(d1, d2, d3);
+            rollProfiles.push({ dice: [d1, d2, d3], achievable });
+            for (const val of achievable) {
+              countMap[val] = (countMap[val] || 0) + 1;
+            }
+          }
+        }
+      }
+
+      function classifyTier(count) {
+        if (count >= 120) return 1;
+        if (count >= 75) return 2;
+        if (count >= 40) return 3;
+        if (count >= 15) return 4;
+        return 5;
+      }
+
+      const scoreMap = {};
+      const tiers = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+
+      Object.keys(countMap)
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n >= 0 && n <= 99)
+        .sort((a, b) => a - b)
+        .forEach((num) => {
+          const tier = classifyTier(countMap[num]);
+          scoreMap[num] = tier;
+          tiers[tier].push(num);
+        });
+
+      const ZONES = {
+        1: {
+          stars: 1,
+          label: '1점',
+          cardBg: 'from-emerald-50 to-teal-100 border-emerald-300 text-emerald-900',
+          badgeBg: 'bg-emerald-600 text-white',
+          starFill: '#059669',
+          barBg: 'bg-emerald-500',
+          numbers: tiers[1]
+        },
+        2: {
+          stars: 2,
+          label: '2점',
+          cardBg: 'from-sky-50 to-cyan-100 border-sky-300 text-sky-900',
+          badgeBg: 'bg-sky-600 text-white',
+          starFill: '#0284c7',
+          barBg: 'bg-sky-500',
+          numbers: tiers[2]
+        },
+        3: {
+          stars: 3,
+          label: '3점',
+          cardBg: 'from-amber-50 to-yellow-100 border-amber-300 text-amber-900',
+          badgeBg: 'bg-amber-500 text-white',
+          starFill: '#d97706',
+          barBg: 'bg-amber-500',
+          numbers: tiers[3]
+        },
+        4: {
+          stars: 4,
+          label: '4점',
+          cardBg: 'from-orange-50 to-amber-100 border-orange-300 text-orange-900',
+          badgeBg: 'bg-orange-600 text-white',
+          starFill: '#ea580c',
+          barBg: 'bg-orange-500',
+          numbers: tiers[4]
+        },
+        5: {
+          stars: 5,
+          label: '5점',
+          cardBg: 'from-rose-50 to-pink-100 border-rose-300 text-rose-900',
+          badgeBg: 'bg-rose-600 text-white',
+          starFill: '#e11d48',
+          barBg: 'bg-rose-500',
+          numbers: tiers[5]
+        }
+      };
+
+      function pickFromTier(tier, excluded) {
+        const zone = ZONES[tier];
+        if (!zone || !zone.numbers.length) return null;
+        const pool = zone.numbers.filter((n) => !excluded.has(n));
+        if (!pool.length) return null;
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      // 초급 5칩 구성: 1~2점 위주(3~4개), 4~5점 1개쯤, 나머지 2~3점
+      function generateInitialChips(preferredExclude = []) {
+        const softEx =
+          preferredExclude instanceof Set
+            ? new Set(preferredExclude)
+            : new Set(preferredExclude);
+        const lowCount = Math.random() < 0.5 ? 3 : 4;
+        const rareTier = Math.random() < 0.5 ? 4 : 5;
+        const midCount = Math.max(0, CHIP_COUNT - lowCount - 1);
+        const pattern = [];
+
+        for (let i = 0; i < lowCount; i++) {
+          pattern.push(Math.random() < 0.55 ? 1 : 2);
+        }
+        for (let i = 0; i < midCount; i++) {
+          pattern.push(Math.random() < 0.65 ? 2 : 3);
+        }
+        pattern.push(rareTier);
+
+        const used = new Set();
+        const result = [];
+        const allSorted = Object.keys(scoreMap)
+          .map(Number)
+          .sort((a, b) => (countMap[b] || 0) - (countMap[a] || 0));
+
+        for (const t of pattern) {
+          let picked = pickFromTier(t, new Set([...used, ...softEx]));
+          if (picked === null) picked = pickFromTier(t, used);
+          if (picked === null) {
+            for (const ft of [1, 2, 3, 4, 5]) {
+              picked = pickFromTier(ft, new Set([...used, ...softEx]));
+              if (picked !== null) break;
+            }
+          }
+          if (picked === null) {
+            picked =
+              allSorted.find((n) => !used.has(n) && !softEx.has(n)) ??
+              allSorted.find((n) => !used.has(n)) ??
+              0;
+          }
+          used.add(picked);
+          result.push(picked);
+        }
+
+        for (let i = result.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [result[i], result[j]] = [result[j], result[i]];
+        }
+        return result;
+      }
+
+      function generateReplacement(prevVal, activeVals) {
+        const forbidden = new Set(activeVals);
+        if (prevVal !== null && prevVal !== undefined) forbidden.add(prevVal);
+        const tiersOrder = [1, 1, 2, 2, 2, 3, 4, 5];
+        const start = Math.floor(Math.random() * tiersOrder.length);
+        for (let i = 0; i < tiersOrder.length; i++) {
+          const cand = pickFromTier(tiersOrder[(start + i) % tiersOrder.length], forbidden);
+          if (cand !== null) return cand;
+        }
+        const fallback = Object.keys(scoreMap)
+          .map(Number)
+          .filter((n) => !forbidden.has(n));
+        return fallback.length ? fallback[Math.floor(Math.random() * fallback.length)] : 0;
+      }
+
+      function pickDiceRoll(activeVals, prevDice) {
+        const targetSet = new Set(activeVals);
+        const multiMatches = [];
+        const singleMatches = [];
+
+        for (const profile of rollProfiles) {
+          let matchCount = 0;
+          for (const t of targetSet) {
+            if (profile.achievable.has(t)) matchCount += 1;
+          }
+          if (matchCount >= 1) singleMatches.push(profile);
+          if (matchCount >= 2) {
+            for (let w = 0; w < matchCount; w++) multiMatches.push(profile);
+          }
+        }
+
+        const base = multiMatches.length
+          ? multiMatches
+          : singleMatches.length
+            ? singleMatches
+            : rollProfiles;
+        const prevKey = prevDice.join(',');
+        const filtered = base.filter((p) => p.dice.join(',') !== prevKey);
+        const pool = filtered.length ? filtered : base;
+        return [...pool[Math.floor(Math.random() * pool.length)].dice];
+      }
+
+      return {
+        mode: 'beginner',
+        badgeText: '초급',
+        hintText: '주사위 3개 모두를 사용, 덧셈과 뺄셈으로 숫자를 만드세요.',
+        chipCount: CHIP_COUNT,
+        gridClass: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4 md:gap-5',
+        slotHeightClass: 'chip-slot-tablet-beg h-32 sm:h-36 md:h-40',
+        numTextClass: 'text-4xl sm:text-5xl md:text-6xl',
+        getZone(num) {
+          return ZONES[scoreMap[num] || 3];
+        },
+        generateInitialChips,
+        generateReplacement,
+        pickDiceRoll,
+        renderDice(plateEl, values, shouldAnimate) {
+          plateEl.innerHTML = '';
+          const pipCoords = {
+            1: [[50, 50]],
+            2: [[28, 28], [72, 72]],
+            3: [[26, 26], [50, 50], [74, 74]],
+            4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+            5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]],
+            6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]]
+          };
+
+          values.forEach((val) => {
+            const cell = document.createElement('div');
+            cell.className = 'w-full h-full flex items-center justify-center px-2 py-1.5';
+
+            const die = document.createElement('div');
+            die.className = [
+              'relative w-18 h-18 sm:w-20 sm:h-20 md:w-22 md:h-22 rounded-2xl bg-gradient-to-b from-white to-slate-50 border-2 border-slate-200 shadow-md',
+              shouldAnimate ? 'dice-rolling-beg' : ''
+            ]
+              .filter(Boolean)
+              .join(' ');
+
+            (pipCoords[val] || pipCoords[1]).forEach(([x, y]) => {
+              const pip = document.createElement('span');
+              pip.className =
+                val === 1
+                  ? 'w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-rose-600 shadow-xs'
+                  : 'w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-slate-800 shadow-xs';
+              pip.style.position = 'absolute';
+              pip.style.left = `${x}%`;
+              pip.style.top = `${y}%`;
+              pip.style.transform = 'translate(-50%, -50%)';
+              die.appendChild(pip);
+            });
+
+            cell.appendChild(die);
+            plateEl.appendChild(cell);
+          });
+        }
+      };
+    })();
+
+    /**
+     * 상급 모드 설정 및 계산 엔진
+     * - 파라오 코드 주사위: D8(1~8), D10(0~9), D12(1~12)
+     * - 칩 8개 (4*2 격자), +, -, ×, ÷ 활용 (음수 제외, 0~99 한·두 자리 정수만 허용)
+     */
+    const ADVANCED_ENGINE = (() => {
+      const DICE_SPECS = [
+        {
+          label: 'D8',
+          faces: [1, 2, 3, 4, 5, 6, 7, 8],
+          bodyClass: 'dice-d8-3d',
+          badgeClass: 'bg-blue-100 text-blue-700 border-blue-200',
+          numClass: 'text-blue-950'
+        },
+        {
+          label: 'D10',
+          faces: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+          bodyClass: 'dice-d10-3d',
+          badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
+          numClass: 'text-violet-950'
+        },
+        {
+          label: 'D12',
+          faces: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+          bodyClass: 'dice-d12-3d',
+          badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+          numClass: 'text-emerald-950'
+        }
+      ];
+
+      const CHIP_COUNT = 8;
+
+      function applyBinaryOps(a, b) {
+        const res = [a + b, a * b];
+        if (a - b >= 0) res.push(a - b);
+        if (b - a >= 0) res.push(b - a);
+        if (b !== 0 && a % b === 0) res.push(a / b);
+        if (a !== 0 && b % a === 0) res.push(b / a);
+        return res;
+      }
+
+      function computeAchievableForRoll(d1, d2, d3) {
+        const validSet = new Set();
+        const addValid = (v) => {
+          if (Number.isInteger(v) && v >= 0 && v <= 99) {
+            validSet.add(v);
+          }
+        };
+
+        const perms = [
+          [d1, d2, d3],
+          [d1, d3, d2],
+          [d2, d1, d3],
+          [d2, d3, d1],
+          [d3, d1, d2],
+          [d3, d2, d1]
+        ];
+
+        for (const [a, b, c] of perms) {
+          for (const x of applyBinaryOps(a, b)) {
+            if (x < 0 || x > 999) continue;
+            for (const y of applyBinaryOps(x, c)) {
+              addValid(y);
+            }
+          }
+          for (const r of applyBinaryOps(b, c)) {
+            if (r < 0 || r > 999) continue;
+            for (const y of applyBinaryOps(a, r)) {
+              addValid(y);
+            }
+          }
+        }
+        return validSet;
+      }
+
+      const rollProfiles = [];
+      const countByNumber = Array.from({ length: 100 }, () => 0);
+
+      for (const d1 of DICE_SPECS[0].faces) {
+        for (const d2 of DICE_SPECS[1].faces) {
+          for (const d3 of DICE_SPECS[2].faces) {
+            const achievable = computeAchievableForRoll(d1, d2, d3);
+            rollProfiles.push({ dice: [d1, d2, d3], achievable });
+            for (const t of achievable) {
+              if (t >= 0 && t <= 99) countByNumber[t] += 1;
+            }
+          }
+        }
+      }
+
+      function classifyScore(count) {
+        if (count >= 350) return 1;
+        if (count >= 150) return 2;
+        if (count >= 60) return 3;
+        if (count >= 20) return 4;
+        return 5;
+      }
+
+      const scoreMap = {};
+      const tiers = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+
+      for (let n = 0; n <= 99; n++) {
+        if (countByNumber[n] > 0) {
+          const tier = classifyScore(countByNumber[n]);
+          scoreMap[n] = tier;
+          tiers[tier].push(n);
+        }
+      }
+
+      const ZONES = {
+        1: {
+          stars: 1,
+          label: '1점',
+          cardBg: 'from-emerald-50 to-teal-100 border-emerald-300 text-emerald-900',
+          badgeBg: 'bg-emerald-600 text-white',
+          starFill: '#059669',
+          barBg: 'bg-emerald-500',
+          numbers: tiers[1]
+        },
+        2: {
+          stars: 2,
+          label: '2점',
+          cardBg: 'from-sky-50 to-cyan-100 border-sky-300 text-sky-900',
+          badgeBg: 'bg-sky-600 text-white',
+          starFill: '#0284c7',
+          barBg: 'bg-sky-500',
+          numbers: tiers[2]
+        },
+        3: {
+          stars: 3,
+          label: '3점',
+          cardBg: 'from-amber-50 to-yellow-100 border-amber-300 text-amber-900',
+          badgeBg: 'bg-amber-500 text-white',
+          starFill: '#d97706',
+          barBg: 'bg-amber-500',
+          numbers: tiers[3]
+        },
+        4: {
+          stars: 4,
+          label: '4점',
+          cardBg: 'from-orange-50 to-amber-100 border-orange-300 text-orange-900',
+          badgeBg: 'bg-orange-600 text-white',
+          starFill: '#ea580c',
+          barBg: 'bg-orange-500',
+          numbers: tiers[4]
+        },
+        5: {
+          stars: 5,
+          label: '5점',
+          cardBg: 'from-rose-50 to-pink-100 border-rose-300 text-rose-900',
+          badgeBg: 'bg-rose-600 text-white',
+          starFill: '#e11d48',
+          barBg: 'bg-rose-500',
+          numbers: tiers[5]
+        }
+      };
+
+      function pickFromTier(tier, excluded) {
+        const zone = ZONES[tier];
+        if (!zone || !zone.numbers.length) return null;
+        const available = zone.numbers.filter((n) => !excluded.has(n));
+        if (!available.length) return null;
+
+        const weighted = [];
+        for (const num of available) {
+          const occ = countByNumber[num] || 1;
+          const weight = Math.max(1, Math.round(occ / 30));
+          for (let w = 0; w < weight; w++) weighted.push(num);
+        }
+        return weighted[Math.floor(Math.random() * weighted.length)];
+      }
+
+      // 상급 8칩 구성: 1~2점 위주(5~6개), 4~5점 1개쯤, 나머지 2~3점
+      function generateInitialChips(preferredExclude = []) {
+        const softEx =
+          preferredExclude instanceof Set
+            ? new Set(preferredExclude)
+            : new Set(preferredExclude);
+        const rareTier = Math.random() < 0.5 ? 4 : 5;
+        const pattern = [1, 1, 1, 2, 2, 2, 3, rareTier];
+
+        const allSorted = Object.keys(scoreMap)
+          .map(Number)
+          .sort((a, b) => (countByNumber[b] || 0) - (countByNumber[a] || 0));
+
+        const chosen = [];
+        const used = new Set();
+
+        for (const tier of pattern) {
+          let picked = pickFromTier(tier, new Set([...used, ...softEx]));
+          if (picked === null) picked = pickFromTier(tier, used);
+          if (picked === null) {
+            for (const ft of [1, 2, 3, 4, 5]) {
+              picked = pickFromTier(ft, new Set([...used, ...softEx]));
+              if (picked !== null) break;
+            }
+          }
+          if (picked === null) {
+            picked =
+              allSorted.find((n) => !used.has(n) && !softEx.has(n)) ??
+              allSorted.find((n) => !used.has(n)) ??
+              0;
+          }
+          used.add(picked);
+          chosen.push(picked);
+        }
+
+        for (let i = chosen.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
+        }
+        return chosen;
+      }
+
+      function generateReplacement(prevVal, activeVals) {
+        const forbidden = new Set(activeVals);
+        if (prevVal !== null && prevVal !== undefined) forbidden.add(prevVal);
+        const order = [1, 1, 2, 2, 2, 3, 4, 5];
+        const start = Math.floor(Math.random() * order.length);
+        for (let i = 0; i < order.length; i++) {
+          const cand = pickFromTier(order[(start + i) % order.length], forbidden);
+          if (cand !== null) return cand;
+        }
+        const fallback = Object.keys(scoreMap)
+          .map(Number)
+          .filter((n) => !forbidden.has(n))
+          .sort((a, b) => (countByNumber[b] || 0) - (countByNumber[a] || 0));
+        if (fallback.length) {
+          const top = fallback.slice(0, Math.min(10, fallback.length));
+          return top[Math.floor(Math.random() * top.length)];
+        }
+        return 0;
+      }
+
+      function pickDiceRoll(activeVals, prevDice) {
+        const targetSet = new Set(activeVals);
+        const multiMatches = [];
+        const singleMatches = [];
+
+        for (const profile of rollProfiles) {
+          let matchCount = 0;
+          for (const t of targetSet) {
+            if (profile.achievable.has(t)) matchCount += 1;
+          }
+          if (matchCount >= 1) singleMatches.push(profile);
+          if (matchCount >= 2) {
+            for (let w = 0; w < matchCount; w++) multiMatches.push(profile);
+          }
+        }
+
+        const base = multiMatches.length
+          ? multiMatches
+          : singleMatches.length
+            ? singleMatches
+            : rollProfiles;
+        const prevKey = prevDice.join(',');
+        const filtered = base.filter((p) => p.dice.join(',') !== prevKey);
+        const pool = filtered.length ? filtered : base;
+        return [...pool[Math.floor(Math.random() * pool.length)].dice];
+      }
+
+      return {
+        mode: 'advanced',
+        badgeText: '상급',
+        hintText: '주사위 3개 모두를 사용, 덧셈, 뺄셈, 곱셈, 나눗셈으로 숫자를 만드세요.',
+        chipCount: CHIP_COUNT,
+        gridClass: 'grid-cols-4 grid-rows-2 gap-3 sm:gap-4 md:gap-5',
+        slotHeightClass: 'chip-slot-tablet-adv h-24 sm:h-28 md:h-32',
+        numTextClass: 'text-3xl sm:text-4xl md:text-5xl',
+        getZone(num) {
+          return ZONES[scoreMap[num] || 3];
+        },
+        generateInitialChips,
+        generateReplacement,
+        pickDiceRoll,
+        renderDice(plateEl, values, shouldAnimate) {
+          plateEl.innerHTML = '';
+          values.forEach((val, idx) => {
+            const spec = DICE_SPECS[idx];
+            const cell = document.createElement('div');
+            cell.className =
+              'w-full h-full flex flex-col items-center justify-center gap-1 px-2 py-1.5';
+
+            const badge = document.createElement('span');
+            badge.className = `text-[10px] sm:text-[11px] font-extrabold px-2 py-0.5 rounded-full border ${spec.badgeClass}`;
+            badge.textContent = spec.label;
+
+            const stage = document.createElement('div');
+            stage.className = 'dice-3d-stage';
+
+            const body = document.createElement('div');
+            body.className = [
+              'dice-3d-body flex items-center justify-center',
+              spec.bodyClass,
+              shouldAnimate ? 'dice-rolling-adv' : ''
+            ]
+              .filter(Boolean)
+              .join(' ');
+
+            const num = document.createElement('span');
+            num.className = `num-font text-2xl sm:text-3xl font-black leading-none ${spec.numClass}`;
+            num.textContent = String(val);
+
+            body.appendChild(num);
+            stage.appendChild(body);
+            cell.appendChild(badge);
+            cell.appendChild(stage);
+            plateEl.appendChild(cell);
+          });
+        }
+      };
+    })();
+
+    /**
+     * 별표 일러스트 SVG 생성
+     */
+    function createStarIllustrationSVG(starCount, fillColor) {
+      const positionsByCount = {
+        1: [{ x: 60, y: 24, s: 0.92 }],
+        2: [
+          { x: 42, y: 24, s: 0.86 },
+          { x: 78, y: 24, s: 0.86 }
+        ],
+        3: [
+          { x: 28, y: 24, s: 0.82 },
+          { x: 60, y: 24, s: 0.82 },
+          { x: 92, y: 24, s: 0.82 }
+        ],
+        4: [
+          { x: 22, y: 24, s: 0.76 },
+          { x: 47, y: 24, s: 0.76 },
+          { x: 73, y: 24, s: 0.76 },
+          { x: 98, y: 24, s: 0.76 }
+        ],
+        5: [
+          { x: 18, y: 24, s: 0.72 },
+          { x: 39, y: 24, s: 0.72 },
+          { x: 60, y: 24, s: 0.72 },
+          { x: 81, y: 24, s: 0.72 },
+          { x: 102, y: 24, s: 0.72 }
+        ]
+      };
+
+      const stars = positionsByCount[starCount] || positionsByCount[1];
+      const starPath =
+        'M0 -13 L3.8 -4.2 L13.3 -3.4 L6.1 2.9 L8.3 12.2 L0 7.2 L-8.3 12.2 L-6.1 2.9 L-13.3 -3.4 L-3.8 -4.2 Z';
+
+      const starElements = stars
+        .map(
+          (st) => `
+          <g transform="translate(${st.x}, ${st.y}) scale(${st.s})">
+            <path d="${starPath}" fill="${fillColor}" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round" />
+          </g>
+        `
+        )
+        .join('');
+
+      return `
+        <svg viewBox="0 0 120 48" class="w-24 sm:w-28 h-7 sm:h-8 drop-shadow-sm shrink-0" aria-hidden="true">
+          ${starElements}
+        </svg>
+      `;
+    }
+
+    /**
+     * 통합 게임 상태 및 화면 제어
+     */
+    const coverScreenEl = document.getElementById('cover-screen');
+    const gameScreenEl = document.getElementById('game-screen');
+    const modeBadgeEl = document.getElementById('mode-badge');
+    const selectBeginnerBtn = document.getElementById('select-beginner-btn');
+    const selectAdvancedBtn = document.getElementById('select-advanced-btn');
+    const backToCoverBtn = document.getElementById('back-to-cover-btn');
+    const chipsRowEl = document.getElementById('chips-row');
+    const dicePlateEl = document.getElementById('dice-plate');
+    const statusHintEl = document.getElementById('status-hint');
+    const resetChipsBtn = document.getElementById('reset-chips-btn');
+    const resetIconSvg = document.getElementById('reset-icon-svg');
+
+    let currentEngine = null;
+    let gameState = {
+      chips: [],
+      diceValues: [],
+      isRolling: false,
+      isResettingAll: false
+    };
+
+    function clearAllChipTimers() {
+      if (!Array.isArray(gameState.chips)) return;
+      for (const slot of gameState.chips) {
+        if (slot.flipTimerId !== null) {
+          clearTimeout(slot.flipTimerId);
+          slot.flipTimerId = null;
+        }
+        if (slot.replaceTimerId !== null) {
+          clearTimeout(slot.replaceTimerId);
+          slot.replaceTimerId = null;
+        }
+      }
+    }
+
+    function clearSlotTimers(slot) {
+      if (slot.flipTimerId !== null) {
+        clearTimeout(slot.flipTimerId);
+        slot.flipTimerId = null;
+      }
+      if (slot.replaceTimerId !== null) {
+        clearTimeout(slot.replaceTimerId);
+        slot.replaceTimerId = null;
+      }
+    }
+
+    function getActiveChipValues() {
+      return gameState.chips.map((c) => c.value);
+    }
+
+    function renderChipSlot(slotIndex, entranceAnim = null) {
+      if (!currentEngine) return;
+      const slot = gameState.chips[slotIndex];
+      if (!slot) return;
+      const zone = currentEngine.getZone(slot.value);
+
+      let slotEl = chipsRowEl.querySelector(`[data-slot-index="${slotIndex}"]`);
+      if (!slotEl) {
+        slotEl = document.createElement('div');
+        slotEl.dataset.slotIndex = String(slotIndex);
+        chipsRowEl.appendChild(slotEl);
+      }
+
+      slotEl.className = [
+        'chip-slot chip-perspective w-full cursor-pointer transition-transform',
+        currentEngine.slotHeightClass,
+        slot.isFlipped ? 'is-flipped' : '',
+        slot.isRemoving ? 'anim-chip-out pointer-events-none' : '',
+        entranceAnim || ''
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      slotEl.setAttribute('role', 'button');
+      slotEl.setAttribute('tabindex', '0');
+      slotEl.setAttribute('aria-label', `${slotIndex + 1}번 칩, 숫자 ${slot.value}`);
+
+      slotEl.innerHTML = `
+        <div class="chip-inner">
+          <div class="chip-face bg-gradient-to-b from-white to-slate-50 border-2 border-slate-200/95 shadow-md hover:border-indigo-400 hover:-translate-y-1 transition flex flex-col items-center justify-center p-2">
+            <span class="num-font ${currentEngine.numTextClass} font-black text-slate-800 tracking-tight">
+              ${slot.value}
+            </span>
+          </div>
+
+          <div class="chip-face chip-back bg-gradient-to-b ${zone.cardBg} border-2 shadow-lg flex flex-col items-center justify-between gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 overflow-hidden">
+            <span class="text-[11px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full ${zone.badgeBg} shadow-xs shrink-0">
+              ${zone.label}
+            </span>
+
+            ${createStarIllustrationSVG(zone.stars, zone.starFill)}
+
+            <div class="w-full h-1.5 sm:h-2 bg-white/80 rounded-full overflow-hidden border border-black/10 shrink-0">
+              <div class="countdown-bar w-full h-full ${zone.barBg}"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      slotEl.onclick = () => handleChipClick(slotIndex);
+      slotEl.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleChipClick(slotIndex);
+        }
+      };
+    }
+
+    function renderAllChips(entranceAnim = null) {
+      if (!currentEngine) return;
+      chipsRowEl.className = `relative z-10 grid w-full mx-auto ${currentEngine.gridClass}`;
+      chipsRowEl.innerHTML = '';
+      for (let i = 0; i < currentEngine.chipCount; i++) {
+        renderChipSlot(i, entranceAnim);
+      }
+    }
+
+    function handleChipClick(slotIndex) {
+      if (!currentEngine || gameState.isResettingAll) return;
+      const slot = gameState.chips[slotIndex];
+      if (!slot || slot.isFlipped || slot.isRemoving) return;
+
+      clearSlotTimers(slot);
+      slot.isFlipped = true;
+      renderChipSlot(slotIndex);
+
+      slot.flipTimerId = setTimeout(() => {
+        slot.isRemoving = true;
+        renderChipSlot(slotIndex);
+
+        slot.replaceTimerId = setTimeout(() => {
+          const prevVal = slot.value;
+          const nextVal = currentEngine.generateReplacement(prevVal, getActiveChipValues());
+
+          clearSlotTimers(slot);
+          slot.value = nextVal;
+          slot.isFlipped = false;
+          slot.isRemoving = false;
+
+          renderChipSlot(slotIndex, 'anim-chip-in');
+        }, EXIT_ANIM_MS);
+      }, FLIP_DELAY_MS);
+    }
+
+    function handleResetAllChips() {
+      if (!currentEngine || gameState.isResettingAll) return;
+      gameState.isResettingAll = true;
+
+      const prevVals = getActiveChipValues();
+
+      resetIconSvg.classList.remove('spin-once');
+      void resetIconSvg.offsetWidth;
+      resetIconSvg.classList.add('spin-once');
+
+      gameState.chips.forEach((slot, idx) => {
+        clearSlotTimers(slot);
+        slot.isRemoving = true;
+        renderChipSlot(idx);
+      });
+
+      setTimeout(() => {
+        const nextVals = currentEngine.generateInitialChips(prevVals);
+        gameState.chips.forEach((slot, idx) => {
+          clearSlotTimers(slot);
+          slot.value = nextVals[idx];
+          slot.isFlipped = false;
+          slot.isRemoving = false;
+        });
+
+        renderAllChips('anim-chip-in');
+        gameState.isResettingAll = false;
+      }, EXIT_ANIM_MS);
+    }
+
+    function handleRollDice() {
+      if (!currentEngine || gameState.isRolling) return;
+      gameState.isRolling = true;
+
+      const nextDice = currentEngine.pickDiceRoll(
+        getActiveChipValues(),
+        gameState.diceValues
+      );
+      gameState.diceValues = nextDice;
+      currentEngine.renderDice(dicePlateEl, gameState.diceValues, true);
+
+      setTimeout(() => {
+        gameState.isRolling = false;
+        if (currentEngine) {
+          currentEngine.renderDice(dicePlateEl, gameState.diceValues, false);
+        }
+      }, 580);
+    }
+
+    function startMode(engine) {
+      clearAllChipTimers();
+      currentEngine = engine;
+
+      const initialChips = engine.generateInitialChips([]);
+      gameState = {
+        chips: initialChips.map((val) => ({
+          value: val,
+          isFlipped: false,
+          isRemoving: false,
+          flipTimerId: null,
+          replaceTimerId: null
+        })),
+        diceValues: engine.pickDiceRoll(initialChips, []),
+        isRolling: false,
+        isResettingAll: false
+      };
+
+      modeBadgeEl.textContent = engine.badgeText;
+      if (statusHintEl && engine.hintText) {
+        statusHintEl.textContent = engine.hintText;
+      }
+      coverScreenEl.classList.add('hidden');
+      gameScreenEl.classList.remove('hidden');
+      gameScreenEl.classList.add('flex');
+
+      renderAllChips('anim-chip-in');
+      engine.renderDice(dicePlateEl, gameState.diceValues, false);
+    }
+
+    function returnToCover() {
+      clearAllChipTimers();
+      currentEngine = null;
+      gameState.isRolling = false;
+      gameState.isResettingAll = false;
+
+      gameScreenEl.classList.add('hidden');
+      gameScreenEl.classList.remove('flex');
+      coverScreenEl.classList.remove('hidden');
+    }
+
+    selectBeginnerBtn.addEventListener('click', () => startMode(BEGINNER_ENGINE));
+    selectAdvancedBtn.addEventListener('click', () => startMode(ADVANCED_ENGINE));
+    backToCoverBtn.addEventListener('click', returnToCover);
+    resetChipsBtn.addEventListener('click', handleResetAllChips);
+
+    dicePlateEl.addEventListener('click', handleRollDice);
+    dicePlateEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleRollDice();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!currentEngine) return;
+      if (e.code === 'Space' && document.activeElement !== resetChipsBtn) {
+        const tag = document.activeElement?.tagName;
+        if (tag !== 'BUTTON') {
+          e.preventDefault();
+          handleRollDice();
+        }
+      }
+    });
+  </script>
+</body>
+</html>
